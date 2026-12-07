@@ -2,10 +2,16 @@
 # É assim que o WIZE gera o APK só pelo celular: ele sobe o código para o
 # GitHub (pelo app do GitHub ou pelo navegador do celular) e baixa o APK
 # pronto na aba Actions, sem precisar de PC nem de Android Studio.
+#
+# CORREÇÃO 06/12/2026: removido o passo android-actions/setup-android@v3.
+# Ele falhava procurando o pacote 'tools', que não existe mais no SDK
+# ("Failed to find package 'tools'", sdkmanager com exit code 1).
+# O runner ubuntu-latest JÁ vem com o Android SDK instalado em $ANDROID_HOME.
+# Aqui só instalamos o que o projeto realmente precisa: platform 34 e
+# build-tools 34.0.0, usando o sdkmanager que já vem no runner.
 # Não usamos gradlew aqui porque os arquivos do Gradle Wrapper (gradlew,
 # gradle-wrapper.jar) ainda não estão no repositório; o Gradle é instalado
-# pela Action setup-gradle. Se preferir usar o wrapper, rode
-# `gradle wrapper` uma vez e commite os arquivos gerados.
+# pela Action setup-gradle.
 name: Build APK (debug)
 
 on:
@@ -26,13 +32,17 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      - name: Instalar Android SDK
-        uses: android-actions/setup-android@v3
-
       - name: Instalar Gradle 8.7
         uses: gradle/actions/setup-gradle@v3
         with:
           gradle-version: "8.7"
+
+      - name: Instalar pacotes Android necessários
+        run: |
+          echo "ANDROID_HOME=$ANDROID_HOME"
+          ls "$ANDROID_HOME/cmdline-tools/"
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platform-tools" "platforms;android-34" "build-tools;34.0.0"
 
       - name: Compilar APK debug
         run: gradle assembleDebug --stacktrace
