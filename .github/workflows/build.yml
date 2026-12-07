@@ -3,15 +3,19 @@
 # GitHub (pelo app do GitHub ou pelo navegador do celular) e baixa o APK
 # pronto na aba Actions, sem precisar de PC nem de Android Studio.
 #
-# CORREÇÃO 06/12/2026: removido o passo android-actions/setup-android@v3.
-# Ele falhava procurando o pacote 'tools', que não existe mais no SDK
-# ("Failed to find package 'tools'", sdkmanager com exit code 1).
-# O runner ubuntu-latest JÁ vem com o Android SDK instalado em $ANDROID_HOME.
-# Aqui só instalamos o que o projeto realmente precisa: platform 34 e
-# build-tools 34.0.0, usando o sdkmanager que já vem no runner.
-# Não usamos gradlew aqui porque os arquivos do Gradle Wrapper (gradlew,
-# gradle-wrapper.jar) ainda não estão no repositório; o Gradle é instalado
-# pela Action setup-gradle.
+# CORREÇÃO 1 - 06/12/2026: removido android-actions/setup-android@v3.
+# Ele falhava procurando o pacote 'tools', que não existe mais no SDK.
+# O runner ubuntu-latest JÁ vem com o Android SDK em $ANDROID_HOME.
+#
+# CORREÇÃO 2 - 06/12/2026: o build falhava com
+# "Directory .../Testersnd does not contain a Gradle build".
+# Isso acontece quando os arquivos do projeto NÃO estão na raiz do
+# repositório, e sim dentro de uma pasta (ex.: editor-video-v1/).
+# O Gradle procura settings.gradle.kts na pasta onde roda.
+# Este workflow agora detecta sozinho onde está o projeto:
+# - se settings.gradle.kts está na raiz, compila na raiz
+# - se está em editor-video-v1/, entra nessa pasta e compila lá
+# Não precisa mover os arquivos na mão.
 name: Build APK (debug)
 
 on:
@@ -44,12 +48,31 @@ jobs:
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses || true
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platform-tools" "platforms;android-34" "build-tools;34.0.0"
 
+      - name: Mostrar estrutura do repositório
+        run: |
+          pwd
+          ls -la
+          echo "--- procurando settings.gradle.kts ---"
+          find . -maxdepth 3 -name "settings.gradle.kts" -print
+
       - name: Compilar APK debug
-        run: gradle assembleDebug --stacktrace
+        run: |
+          if [ -f settings.gradle.kts ]; then
+            echo "Projeto na raiz do repositório"
+            gradle assembleDebug --stacktrace
+          elif [ -f editor-video-v1/settings.gradle.kts ]; then
+            echo "Projeto na pasta editor-video-v1/"
+            cd editor-video-v1 && gradle assembleDebug --stacktrace
+          else
+            echo "ERRO: não achei settings.gradle.kts nem na raiz nem em editor-video-v1/"
+            ls -R | head -n 100
+            exit 1
+          fi
 
       - name: Enviar APK como artefato
         uses: actions/upload-artifact@v4
         with:
           name: editor-v1-debug-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
+          path: "**/app-debug.apk"
           if-no-files-found: error
+          
