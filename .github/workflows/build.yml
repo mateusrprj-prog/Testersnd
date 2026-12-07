@@ -1,0 +1,45 @@
+# Build do APK (debug) no GitHub Actions.
+# É assim que o WIZE gera o APK só pelo celular: ele sobe o código para o
+# GitHub (pelo app do GitHub ou pelo navegador do celular) e baixa o APK
+# pronto na aba Actions, sem precisar de PC nem de Android Studio.
+# Não usamos gradlew aqui porque os arquivos do Gradle Wrapper (gradlew,
+# gradle-wrapper.jar) ainda não estão no repositório; o Gradle é instalado
+# pela Action setup-gradle. Se preferir usar o wrapper, rode
+# `gradle wrapper` uma vez e commite os arquivos gerados.
+name: Build APK (debug)
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Baixar o código
+        uses: actions/checkout@v4
+
+      - name: Instalar JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Instalar Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Instalar Gradle 8.7
+        uses: gradle/actions/setup-gradle@v3
+        with:
+          gradle-version: "8.7"
+
+      - name: Compilar APK debug
+        run: gradle assembleDebug --stacktrace
+
+      - name: Enviar APK como artefato
+        uses: actions/upload-artifact@v4
+        with:
+          name: editor-v1-debug-apk
+          path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
