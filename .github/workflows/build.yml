@@ -9,13 +9,13 @@
 #
 # CORREÇÃO 2 - 06/12/2026: o build falhava com
 # "Directory .../Testersnd does not contain a Gradle build".
-# Isso acontece quando os arquivos do projeto NÃO estão na raiz do
-# repositório, e sim dentro de uma pasta (ex.: editor-video-v1/).
-# O Gradle procura settings.gradle.kts na pasta onde roda.
-# Este workflow agora detecta sozinho onde está o projeto:
-# - se settings.gradle.kts está na raiz, compila na raiz
-# - se está em editor-video-v1/, entra nessa pasta e compila lá
-# Não precisa mover os arquivos na mão.
+# Os arquivos estavam dentro de uma pasta, não na raiz.
+# Este workflow detecta se o projeto está na raiz ou em editor-video-v1/.
+#
+# CORREÇÃO 3 - 07/12/2026: o repositório só tinha o arquivo
+# editor-video-v1.zip. O GitHub NÃO descompacta zip sozinho.
+# O log mostrava só "editor-video-v1.zip" na raiz, sem nenhum .kts.
+# Este workflow agora descompacta o zip sozinho antes de compilar.
 name: Build APK (debug)
 
 on:
@@ -29,6 +29,21 @@ jobs:
     steps:
       - name: Baixar o código
         uses: actions/checkout@v4
+
+      - name: Descompactar projeto se estiver em zip
+        run: |
+          ls -la
+          if ls *.zip 1> /dev/null 2>&1; then
+            echo "Achei arquivo zip, descompactando..."
+            for f in *.zip; do
+              echo "Descompactando $f"
+              unzip -q -o "$f"
+            done
+            echo "Depois de descompactar:"
+            ls -la
+          else
+            echo "Nenhum zip na raiz, seguindo com os arquivos soltos."
+          fi
 
       - name: Instalar JDK 17
         uses: actions/setup-java@v4
